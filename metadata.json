@@ -1,0 +1,6 @@
+{
+  "name": "Hoo Birrii",
+  "description": "Earn USD rewards by completing tasks, watching rewarded ads, daily check-ins, and referring friends with a USD wallet and withdrawal tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

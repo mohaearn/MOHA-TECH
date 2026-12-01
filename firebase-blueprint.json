@@ -1,0 +1,158 @@
+{
+  "entities": {
+    "UserWallet": {
+      "title": "UserWallet",
+      "description": "User profile, USD wallet balances, daily earning limits, referral stats, and anti-fraud device binding.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "balanceCents": { "type": "integer" },
+        "todayEarnedCents": { "type": "integer" },
+        "totalEarnedCents": { "type": "integer" },
+        "totalWithdrawnCents": { "type": "integer" },
+        "lastEarnDate": { "type": "string" },
+        "lastCheckInDate": { "type": "string" },
+        "checkInStreak": { "type": "integer" },
+        "spinCountToday": { "type": "integer" },
+        "completedOfferIds": { "type": "array" },
+        "referralCode": { "type": "string" },
+        "referredByUid": { "type": "string" },
+        "level2ReferrerUid": { "type": "string" },
+        "level1Count": { "type": "integer" },
+        "level2Count": { "type": "integer" },
+        "deviceHash": { "type": "string" },
+        "accountStatus": { "type": "string", "enum": ["active", "banned"] },
+        "banReason": { "type": "string" },
+        "welcomeBonusCents": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "uid", "displayName", "email", "balanceCents", "todayEarnedCents",
+        "totalEarnedCents", "totalWithdrawnCents", "lastEarnDate", "checkInStreak",
+        "spinCountToday", "completedOfferIds", "referralCode", "level1Count",
+        "level2Count", "deviceHash", "accountStatus", "welcomeBonusCents",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ReferralCode": {
+      "title": "ReferralCode",
+      "description": "Public lookup mapping a unique referral code to its owner UID.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "parentReferrerUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["code", "ownerUid", "ownerName", "createdAt"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Two-tier referral record tracking Level 1 ($0.50) and Level 2 ($0.10) rewards.",
+      "type": "object",
+      "properties": {
+        "referrerUid": { "type": "string" },
+        "level2ReferrerUid": { "type": "string" },
+        "referredUid": { "type": "string" },
+        "referredName": { "type": "string" },
+        "l1BonusCents": { "type": "integer" },
+        "l2BonusCents": { "type": "integer" },
+        "l1Claimed": { "type": "boolean" },
+        "l2Claimed": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["verified", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "referrerUid", "referredUid", "referredName", "l1BonusCents",
+        "l2BonusCents", "l1Claimed", "l2Claimed", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable financial ledger record for all USD earnings and withdrawals.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": {
+          "type": "string",
+          "enum": [
+            "REWARDED_AD", "DAILY_CHECKIN", "SPIN_WHEEL", "OFFER",
+            "REFERRAL_L1", "REFERRAL_L2", "WELCOME_BONUS", "WITHDRAWAL", "REFUND"
+          ]
+        },
+        "title": { "type": "string" },
+        "amountCents": { "type": "integer" },
+        "credit": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["completed", "pending", "rejected"] },
+        "referenceId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "type", "title", "amountCents", "credit", "status", "createdAt", "updatedAt"]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "Payout withdrawal request submitted by user and reviewed by Admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "fullName": { "type": "string" },
+        "method": { "type": "string", "enum": ["PayPal", "Payoneer", "USDT", "Bank Transfer"] },
+        "accountDetails": { "type": "string" },
+        "amountCents": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string" },
+        "txId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId", "userEmail", "fullName", "method", "accountDetails",
+        "amountCents", "status", "txId", "createdAt", "updatedAt"
+      ]
+    },
+    "DeviceLock": {
+      "title": "DeviceLock",
+      "description": "One-account-per-device anti-abuse registry.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["ownerUid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWallet" },
+      "description": "User wallet and profile documents isolated per userId."
+    },
+    "/referral_codes/{code}": {
+      "schema": { "$ref": "#/entities/ReferralCode" },
+      "description": "Referral code lookup registry."
+    },
+    "/referrals/{referralId}": {
+      "schema": { "$ref": "#/entities/Referral" },
+      "description": "Two-tier referral tracking documents."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "User-scoped financial transaction history."
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/WithdrawalRequest" },
+      "description": "User withdrawal requests reviewed by admin."
+    },
+    "/device_locks/{deviceHash}": {
+      "schema": { "$ref": "#/entities/DeviceLock" },
+      "description": "Device fingerprint lock enforcing one account per device."
+    }
+  }
+}

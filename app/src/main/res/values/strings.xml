@@ -1,0 +1,43 @@
+<resources>
+    <string name="app_name">Hoo Birrii</string>
+    <string name="brand_display_name">HOO BIRRII</string>
+    <string name="brand_tagline">Earn Real USD Rewards</string>
+
+    <!-- Navigation Tabs -->
+    <string name="nav_home">Home</string>
+    <string name="nav_earn">Earn</string>
+    <string name="nav_refer">Refer</string>
+    <string name="nav_wallet">Wallet</string>
+    <string name="nav_profile">Profile</string>
+
+    <!-- Onboarding -->
+    <string name="onboard_skip">Skip</string>
+    <string name="onboard_next">Next</string>
+    <string name="onboard_get_started">Get Started</string>
+    <string name="onboard_title_1">Earn Real USD Daily</string>
+    <string name="onboard_desc_1">Watch rewarded ads, spin the bonus wheel, and complete verified tasks. Revenue from ads is shared fairly with active members.</string>
+    <string name="onboard_title_2">2-Tier Referral Income</string>
+    <string name="onboard_desc_2">Invite friends and earn $0.50 for every Level 1 friend plus $0.10 for every Level 2 referral automatically.</string>
+    <string name="onboard_title_3">Fast Global Withdrawals</string>
+    <string name="onboard_desc_3">Cash out from just $5.00 USD directly to PayPal, Payoneer, USDT, or Bank Transfer within 24–72 hours.</string>
+
+    <!-- Auth -->
+    <string name="auth_headline">Sign Up or Log In to USD Wallet</string>
+    <string name="auth_subhead">Auto-create your $0.00 USD wallet + unique referral code. Get $0.20 welcome bonus with a referral code, or $0.10 without one.</string>
+    <string name="auth_google_cta">Continue with Google</string>
+    <string name="auth_referral_hint">Referral Code (Optional • $0.20 Bonus)</string>
+    <string name="auth_name_hint">Full Name (Optional)</string>
+    <string name="auth_email_note">Google Sign-In is active for instant verified access and 1-account-per-device protection. To also enable Email/Password Sign-Up, Login, and Forgot Password, activate Email/Password in Firebase Console → Authentication.</string>
+
+    <!-- Rules / Seera -->
+    <string name="rules_title">Platform Rules &amp; Seera</string>
+    <string name="rule_1">1. One account per device. Creating multiple accounts results in a permanent ban.</string>
+    <string name="rule_2">2. Fake referrals, VPN usage, or emulators forfeit all payments and ban the account.</string>
+    <string name="rule_3">3. Minimum withdrawal is $5.00 USD. Payouts are processed within 24–72 hours.</string>
+    <string name="rule_4">4. All withdrawal requests undergo Admin review (Approve / Reject) for fraud protection.</string>
+    <string name="rule_5">5. A daily earning limit ($2.00/day) applies to tasks and ads to keep the ecosystem sustainable.</string>
+    <string name="rule_6">6. Every credit and payout is permanently recorded in your transaction ledger.</string>
+
+    <!-- Support -->
+    <string name="support_email">aminibro88@gmail.com</string>
+</resources>

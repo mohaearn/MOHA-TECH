@@ -1,0 +1,398 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (('email_verified' in request.auth.token) &&
+         request.auth.token.email_verified == true &&
+         ('email' in request.auth.token) &&
+         request.auth.token.email == 'aminibro88@gmail.com')
+      );
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 600)) &&
+             data.balanceCents is int && data.balanceCents >= 0 && data.balanceCents <= 10000000 &&
+             data.todayEarnedCents is int && data.todayEarnedCents >= 0 && data.todayEarnedCents <= 200 &&
+             data.totalEarnedCents is int && data.totalEarnedCents >= 0 &&
+             data.totalWithdrawnCents is int && data.totalWithdrawnCents >= 0 &&
+             data.lastEarnDate is string && data.lastEarnDate.size() <= 20 &&
+             (!('lastCheckInDate' in data) || (data.lastCheckInDate is string && data.lastCheckInDate.size() <= 20)) &&
+             data.checkInStreak is int && data.checkInStreak >= 0 && data.checkInStreak <= 3650 &&
+             data.spinCountToday is int && data.spinCountToday >= 0 && data.spinCountToday <= 3 &&
+             data.completedOfferIds is list && data.completedOfferIds.size() <= 50 &&
+             (data.completedOfferIds.size() == 0 || data.completedOfferIds[0] is string) &&
+             data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 24 &&
+             (!('referredByUid' in data) || (data.referredByUid is string && data.referredByUid.size() <= 128)) &&
+             (!('level2ReferrerUid' in data) || (data.level2ReferrerUid is string && data.level2ReferrerUid.size() <= 128)) &&
+             data.level1Count is int && data.level1Count >= 0 &&
+             data.level2Count is int && data.level2Count >= 0 &&
+             data.deviceHash is string && data.deviceHash.size() >= 8 && data.deviceHash.size() <= 128 &&
+             data.accountStatus in ['active', 'banned'] &&
+             (!('banReason' in data) || (data.banReason is string && data.banReason.size() <= 200)) &&
+             data.welcomeBonusCents in [0, 10, 20] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReferralCode(data) {
+      return data.code is string && data.code.size() >= 4 && data.code.size() <= 24 &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             (!('parentReferrerUid' in data) || (data.parentReferrerUid is string && data.parentReferrerUid.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidReferral(data) {
+      return data.referrerUid is string && data.referrerUid.size() >= 1 && data.referrerUid.size() <= 128 &&
+             (!('level2ReferrerUid' in data) || (data.level2ReferrerUid is string && data.level2ReferrerUid.size() <= 128)) &&
+             data.referredUid is string && data.referredUid.size() >= 1 && data.referredUid.size() <= 128 &&
+             data.referredName is string && data.referredName.size() >= 1 && data.referredName.size() <= 80 &&
+             data.l1BonusCents == 50 &&
+             data.l2BonusCents == 10 &&
+             data.l1Claimed is bool &&
+             data.l2Claimed is bool &&
+             data.status in ['verified', 'rejected'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.type in ['REWARDED_AD', 'DAILY_CHECKIN', 'SPIN_WHEEL', 'OFFER', 'REFERRAL_L1', 'REFERRAL_L2', 'WELCOME_BONUS', 'WITHDRAWAL', 'REFUND'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.amountCents is int && data.amountCents > 0 && data.amountCents <= 1000000 &&
+             data.credit is bool &&
+             data.status in ['completed', 'pending', 'rejected'] &&
+             (!('referenceId' in data) || (data.referenceId is string && data.referenceId.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWithdrawal(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 160 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+             data.method in ['PayPal', 'Payoneer', 'USDT', 'Bank Transfer'] &&
+             data.accountDetails is string && data.accountDetails.size() >= 3 && data.accountDetails.size() <= 200 &&
+             data.amountCents is int && data.amountCents >= 500 && data.amountCents <= 1000000 &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 240)) &&
+             data.txId is string && data.txId.size() >= 1 && data.txId.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTIONS ---
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().uid == userId &&
+                       incoming().keys().hasAll([
+                         'uid', 'displayName', 'email', 'balanceCents', 'todayEarnedCents',
+                         'totalEarnedCents', 'totalWithdrawnCents', 'lastEarnDate', 'checkInStreak',
+                         'spinCountToday', 'completedOfferIds', 'referralCode', 'level1Count',
+                         'level2Count', 'deviceHash', 'accountStatus', 'welcomeBonusCents',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'uid', 'displayName', 'email', 'photoUrl', 'balanceCents', 'todayEarnedCents',
+                         'totalEarnedCents', 'totalWithdrawnCents', 'lastEarnDate', 'lastCheckInDate',
+                         'checkInStreak', 'spinCountToday', 'completedOfferIds', 'referralCode',
+                         'referredByUid', 'level2ReferrerUid', 'level1Count', 'level2Count',
+                         'deviceHash', 'accountStatus', 'banReason', 'welcomeBonusCents',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().balanceCents == 0 &&
+                       incoming().todayEarnedCents == 0 &&
+                       incoming().totalEarnedCents == 0 &&
+                       incoming().totalWithdrawnCents == 0 &&
+                       incoming().checkInStreak == 0 &&
+                       incoming().spinCountToday == 0 &&
+                       incoming().level1Count == 0 &&
+                       incoming().level2Count == 0 &&
+                       incoming().welcomeBonusCents == 0 &&
+                       incoming().completedOfferIds.size() == 0 &&
+                       incoming().accountStatus == 'active' &&
+                       !('banReason' in incoming()) &&
+                       !('referredByUid' in incoming()) &&
+                       !('level2ReferrerUid' in incoming()) &&
+                       isValidUser(incoming());
+
+      function isOwnerUserUpdate(userId, n, o, affected) {
+        let delta = n.balanceCents - o.balanceCents;
+        return (
+          // Anti-Fraud Self-Ban Enforcement
+          (n.accountStatus == 'banned' &&
+           ('banReason' in n) &&
+           affected.hasOnly(['accountStatus', 'banReason', 'updatedAt'])) ||
+          (o.accountStatus == 'active' &&
+           n.accountStatus == 'active' && (
+             // Earn / Claim Task (max +$0.50 per op, strict todayEarnedCents parity)
+             (delta > 0 && delta <= 50 &&
+              (n.totalEarnedCents - o.totalEarnedCents) == delta &&
+              ((n.lastEarnDate == o.lastEarnDate && (n.todayEarnedCents - o.todayEarnedCents) == delta) ||
+               (n.lastEarnDate != o.lastEarnDate && n.todayEarnedCents == delta)) &&
+              affected.hasOnly([
+                'balanceCents', 'todayEarnedCents', 'totalEarnedCents', 'lastEarnDate',
+                'lastCheckInDate', 'checkInStreak', 'spinCountToday', 'completedOfferIds',
+                'updatedAt'
+              ])) ||
+             // Claim Verified Referral Reward (L1 +$0.50 or L2 +$0.10)
+             (n.level1Count == o.level1Count + 1 && delta == 50 &&
+              (n.totalEarnedCents - o.totalEarnedCents) == 50 &&
+              affected.hasOnly(['balanceCents', 'totalEarnedCents', 'level1Count', 'updatedAt'])) ||
+             (n.level2Count == o.level2Count + 1 && delta == 10 &&
+              (n.totalEarnedCents - o.totalEarnedCents) == 10 &&
+              affected.hasOnly(['balanceCents', 'totalEarnedCents', 'level2Count', 'updatedAt'])) ||
+             // Claim Standard Welcome Bonus (+$0.10 without referral)
+             (o.welcomeBonusCents == 0 && n.welcomeBonusCents == 10 &&
+              delta == 10 && (n.totalEarnedCents - o.totalEarnedCents) == 10 &&
+              affected.hasOnly(['welcomeBonusCents', 'balanceCents', 'totalEarnedCents', 'updatedAt'])) ||
+             // Apply Referral Code ($0.20 total welcome bonus)
+             (!('referredByUid' in o) &&
+              n.referredByUid is string &&
+              n.referredByUid != userId &&
+              n.welcomeBonusCents == 20 &&
+              delta == (20 - o.welcomeBonusCents) &&
+              (n.totalEarnedCents - o.totalEarnedCents) == delta &&
+              affected.hasOnly([
+                'referredByUid', 'level2ReferrerUid', 'welcomeBonusCents',
+                'balanceCents', 'totalEarnedCents', 'updatedAt'
+              ])) ||
+             // Submit Withdrawal (deduct >= $5.00)
+             (delta <= -500 &&
+              (n.totalWithdrawnCents - o.totalWithdrawnCents) == -delta &&
+              affected.hasOnly(['balanceCents', 'totalWithdrawnCents', 'updatedAt']))
+           ))
+        );
+      }
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUser(request.resource.data) &&
+                       request.resource.data.uid == resource.data.uid &&
+                       request.resource.data.email == resource.data.email &&
+                       request.resource.data.deviceHash == resource.data.deviceHash &&
+                       request.resource.data.referralCode == resource.data.referralCode &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       (
+                         (isOwner(userId) &&
+                          isOwnerUserUpdate(
+                            userId,
+                            request.resource.data,
+                            resource.data,
+                            request.resource.data.diff(resource.data).affectedKeys()
+                          )) ||
+                         (isAdmin() &&
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                            'balanceCents', 'totalWithdrawnCents', 'accountStatus', 'banReason', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if false;
+    }
+
+    match /referral_codes/{code} {
+      allow get: if isSignedIn() && isValidId(code);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(code) &&
+                       incoming().code == code &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['code', 'ownerUid', 'ownerName', 'createdAt']) &&
+                       incoming().keys().hasOnly(['code', 'ownerUid', 'ownerName', 'parentReferrerUid', 'createdAt']) &&
+                       isValidReferralCode(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(code) &&
+                       existing().ownerUid == request.auth.uid &&
+                       incoming().code == existing().code &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().ownerName == existing().ownerName &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidReferralCode(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['parentReferrerUid']);
+
+      allow delete: if false;
+    }
+
+    match /referrals/{referralId} {
+      allow get: if isSignedIn() && isValidId(referralId) && (
+        existing().referrerUid == request.auth.uid ||
+        (('level2ReferrerUid' in existing()) && existing().level2ReferrerUid == request.auth.uid) ||
+        existing().referredUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().referrerUid == request.auth.uid ||
+        (('level2ReferrerUid' in existing()) && existing().level2ReferrerUid == request.auth.uid) ||
+        existing().referredUid == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(referralId) &&
+                       incoming().referredUid == request.auth.uid &&
+                       incoming().referrerUid != request.auth.uid &&
+                       incoming().l1Claimed == false &&
+                       incoming().l2Claimed == false &&
+                       incoming().status == 'verified' &&
+                       incoming().keys().hasAll([
+                         'referrerUid', 'referredUid', 'referredName', 'l1BonusCents',
+                         'l2BonusCents', 'l1Claimed', 'l2Claimed', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'referrerUid', 'level2ReferrerUid', 'referredUid', 'referredName',
+                         'l1BonusCents', 'l2BonusCents', 'l1Claimed', 'l2Claimed', 'status',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidReferral(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(referralId) &&
+                       isValidReferral(incoming()) &&
+                       incoming().referrerUid == existing().referrerUid &&
+                       incoming().referredUid == existing().referredUid &&
+                       incoming().referredName == existing().referredName &&
+                       incoming().l1BonusCents == existing().l1BonusCents &&
+                       incoming().l2BonusCents == existing().l2BonusCents &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (existing().referrerUid == request.auth.uid &&
+                          existing().l1Claimed == false &&
+                          incoming().l1Claimed == true &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['l1Claimed', 'updatedAt'])) ||
+                         (('level2ReferrerUid' in existing()) &&
+                          existing().level2ReferrerUid == request.auth.uid &&
+                          existing().l2Claimed == false &&
+                          incoming().l2Claimed == true &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['l2Claimed', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+    }
+
+    match /transactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(txId) &&
+                       isValidTransaction(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'type', 'title', 'amountCents', 'credit', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'type', 'title', 'amountCents', 'credit', 'status', 'referenceId', 'createdAt', 'updatedAt']) &&
+                       (
+                         isAdmin() ||
+                         (incoming().userId == request.auth.uid &&
+                          incoming().type != 'REFUND' &&
+                          (!incoming().credit || incoming().amountCents <= 50))
+                       );
+
+      allow update: if isAdmin() &&
+                       isValidId(txId) &&
+                       isValidTransaction(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().type == existing().type &&
+                       incoming().amountCents == existing().amountCents &&
+                       incoming().credit == existing().credit &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow get: if isSignedIn() && isValidId(withdrawalId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(withdrawalId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       !('adminNote' in incoming()) &&
+                       incoming().keys().hasAll([
+                         'userId', 'userEmail', 'fullName', 'method', 'accountDetails',
+                         'amountCents', 'status', 'txId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userEmail', 'fullName', 'method', 'accountDetails',
+                         'amountCents', 'status', 'adminNote', 'txId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidWithdrawal(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(withdrawalId) &&
+                       isValidWithdrawal(incoming()) &&
+                       existing().status == 'pending' &&
+                       incoming().status in ['approved', 'rejected'] &&
+                       incoming().userId == existing().userId &&
+                       incoming().userEmail == existing().userEmail &&
+                       incoming().amountCents == existing().amountCents &&
+                       incoming().txId == existing().txId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /device_locks/{deviceHash} {
+      allow get: if isSignedIn() && isValidId(deviceHash);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(deviceHash) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerUid', 'createdAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'createdAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time;
+
+      allow update, delete: if false;
+    }
+  }
+}
